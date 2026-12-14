@@ -1,0 +1,20 @@
+# Ambiente local e metadados do repositório anterior
+/.local/
+.env
+.env.*
+!.env.example
+/api.zip
+
+# Ferramentas e saídas de compilação
+.idea/
+.vscode/
+*.iml
+target/
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db

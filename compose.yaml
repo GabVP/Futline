@@ -1,0 +1,60 @@
+x-db-client: &db-client
+  DB_HOST: db
+  DB_PORT: 3306
+  DB_NAME: ${DB_NAME:-futline_db}
+  DB_USER: ${DB_USER:-futline}
+  DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-futline_db}
+      MYSQL_USER: ${DB_USER:-futline}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./SQL/create.sql:/docker-entrypoint-initdb.d/01-create.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1 FROM partidas LIMIT 1"']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  importador:
+    build: ./data
+    environment: *db-client
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: ./api/api
+    environment:
+      <<: *db-client
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      importador:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./data-soccer-frontend
+      args:
+        VITE_IMAGES_PATH: ${VITE_IMAGES_PATH:-/images}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - api
+
+volumes:
+  mysql_data:
